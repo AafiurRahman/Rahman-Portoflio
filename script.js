@@ -64,7 +64,7 @@ frame($('#gj'),'.cv');
 frame($('#rs'),'.paper');
 
 const ps=$('#ps');
-$('.polw').addEventListener('mouseenter',()=>{ps.classList.add('on');const r=$('.pol').getBoundingClientRect();Object.assign(ps.style,{left:0,top:0,width:'100%',height:'100%'})});
+$('.polw').addEventListener('mouseenter',()=>{ps.classList.add('on');Object.assign(ps.style,{left:0,top:0,width:'100%',height:'100%'})});
 
 $('.polw').addEventListener('mouseleave',()=>ps.classList.remove('on'));
 
@@ -79,23 +79,11 @@ document.querySelectorAll('.rv').forEach((el,i)=>{el.style.transitionDelay=(i%4)
 (async()=>{const r=$('#role'),R=ROLES;let i=0;
  for(;;){const w=R[i++%4];r.textContent='';r.classList.remove('sel');for(const c of w){r.textContent+=c;await sl(65)}await sl(2700);r.classList.add('sel');await sl(500);r.textContent='';r.classList.remove('sel');await sl(250)}})();
 
-/* portrait resize */
+/* portrait (fixed size, not resizable) */
 
-const pf=$('#pf'),dm=$('#dm');
-let sz={w:380,h:475};
-
-function ap(){pf.style.width=sz.w+'px';pf.style.height=sz.h+'px';dm.textContent=sz.w+' × '+sz.h}
-const mw=()=>Math.min(480,$('#stage').clientWidth-40);
-
-const HS=[['w','n',0,0],['e','n',100,0],['w','s',0,100],['e','s',100,100],['','n',50,0],['','s',50,100],['w','',0,50],['e','',100,50]];
-
-HS.forEach(([x,y,px,py])=>{const h=document.createElement('div');h.className='hd';h.style.cssText=`left:${px}%;top:${py}%;cursor:${(y||'')+(x||'')?((y+x)||(y+x)):''}-resize`.replace('cursor:-resize','cursor:default');
- h.style.cursor=(y+x)?(y+x)+'-resize':'default';if(!x&&y)h.style.cursor='ns-resize';if(x&&!y)h.style.cursor='ew-resize';
- h.onpointerdown=e=>{e.preventDefault();h.setPointerCapture(e.pointerId);const s={x:e.clientX,y:e.clientY,w:sz.w,h:sz.h};
-  h.onpointermove=m=>{const dx=m.clientX-s.x,dy=m.clientY-s.y;if(x)sz.w=cl(Math.round(s.w+(x=='e'?dx:-dx)),240,mw());if(y)sz.h=cl(Math.round(s.h+(y=='s'?dy:-dy)),300,540);ap()};
-  h.onpointerup=()=>{h.onpointermove=null}};pf.appendChild(h)});
-
-ap();
+const pf=$('#pf');
+const sz={w:Math.min(380,$('#stage').clientWidth-40),h:475};
+pf.style.width=sz.w+'px';pf.style.height=sz.h+'px';
 
 /* Sam */
 
@@ -126,10 +114,10 @@ function upd(){
  const cs=[...document.querySelectorAll('.st')],host=$('#steps').getBoundingClientRect(),vh=innerHeight;
  ws.forEach((w,i)=>{const r=st.getBoundingClientRect();const p=cl((vh*.85-r.top)/(r.height+vh*.35),0,1)*1.15;w.style.opacity=.22+.78*cl(p*ws.length-i,0,1)});
  for(let i=0;i<3;i++){const a=cs[i].getBoundingClientRect(),b=cs[i+1].getBoundingClientRect();
-  const left=i%2==0,x1=(left?a.right:a.left)-host.left+(left?-30:30),y1=a.bottom-host.top,x2=(left?b.right-b.width*.25:b.left+b.width*.25)-host.left+(left?0:0),y2=b.top-host.top-8;
-  const x1b=left?x1:x1,d=`M${x1b} ${y1} C${x1b} ${y1+60},${x2} ${y2-60},${x2} ${y2}`;
-  pa[i].setAttribute('d',d);const o=$('#po'+i);o.setAttribute('cx',x1b);o.setAttribute('cy',y1);
-  const lab=$('#ot'+i);lab.style.left=(x1b+10)+'px';lab.style.top=(y1+8)+'px';
+  const left=i%2==0,x1=(left?a.right:a.left)-host.left+(left?-30:30),y1=a.bottom-host.top,x2=(left?b.right-b.width*.25:b.left+b.width*.25)-host.left,y2=b.top-host.top-8;
+  const d=`M${x1} ${y1} C${x1} ${y1+60},${x2} ${y2-60},${x2} ${y2}`;
+  pa[i].setAttribute('d',d);const o=$('#po'+i);o.setAttribute('cx',x1);o.setAttribute('cy',y1);
+  const lab=$('#ot'+i);lab.style.left=(x1+10)+'px';lab.style.top=(y1+8)+'px';
   const p=cl((vh*.8-a.bottom)/(b.top-a.bottom+vh*.25),0,1);
   pa[i].style.strokeDashoffset=1-p;pa[i].setAttribute('marker-end',p>.97?'url(#ar)':'');
   const L=pa[i].getTotalLength(),pt=pa[i].getPointAtLength(L*p);dt[i].setAttribute('cx',pt.x);dt[i].setAttribute('cy',pt.y);dt[i].style.opacity=p>0&&p<1?1:0}}
@@ -158,11 +146,71 @@ document.addEventListener('click',async e=>{
 const bar=$('#bar');
 addEventListener('scroll',()=>{bar.style.transform='scaleX('+scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+')'},{passive:true});
 
-/* ---- Lightbox: click a screenshot to enlarge, click anywhere or press Esc to close ---- */
-const lb=$('#lb');
-document.addEventListener('click',e=>{
-  const s=e.target.closest('.shot,.paper');
-  if(s){const i=$('img',s),L=$('img',lb);L.src=i.src;L.alt=i.alt;lb.classList.add('on')}
-  else lb.classList.remove('on');
+/* ---- Lightbox: swipeable carousel ----
+   Resume pages open together: swipe / drag / arrows / dots / ← → keys.
+   Nocturne screenshots open as a single image. Click the backdrop, ✕ or Esc to close. */
+const lb=$('#lb'),trk=$('#trk'),dots=$('#dots'),cnt=$('#cnt'),pv=$('#lbp'),nx=$('#lbn');
+let idx=0,n=0,moved=false,down=false,dragging=false,sx=0,dx=0,t0=0;
+const isOn=()=>lb.classList.contains('on');
+const pos=(px=0)=>{trk.style.transform='translate3d(calc('+(-idx*100)+'% + '+px+'px),0,0)'};
+
+function go(i){
+  idx=cl(i,0,n-1);
+  pos();
+  [...trk.children].forEach((s,k)=>s.classList.toggle('act',k==idx));
+  dots.innerHTML=Array.from({length:n},(_,k)=>'<button type="button" data-i="'+k+'" class="'+(k==idx?'on':'')+'" aria-label="Page '+(k+1)+'"></button>').join('');
+  cnt.textContent=(idx+1)+' / '+n;
+  pv.hidden=n<2||idx==0;nx.hidden=n<2||idx==n-1;dots.hidden=cnt.hidden=n<2;
+}
+function openLB(srcs,alts,start){
+  trk.innerHTML=srcs.map((s,i)=>'<div class="sl"><img src="'+s+'" alt="'+alts[i]+'" draggable="false"></div>').join('');
+  n=srcs.length;idx=start;
+  trk.classList.add('drag');pos();void trk.offsetWidth;trk.classList.remove('drag');
+  lb.classList.add('on');
+  requestAnimationFrame(()=>go(idx));
+}
+const closeLB=()=>lb.classList.remove('on');
+
+/* swipe / drag with rubber-band at the ends */
+lb.addEventListener('pointerdown',e=>{
+  if(!isOn()||n<2||e.target.closest('button'))return;
+  down=true;moved=false;sx=e.clientX;dx=0;t0=performance.now();
 });
-addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('on')});
+lb.addEventListener('pointermove',e=>{
+  if(!down)return;
+  dx=e.clientX-sx;
+  if(!dragging&&Math.abs(dx)>6){dragging=moved=true;trk.classList.add('drag');try{lb.setPointerCapture(e.pointerId)}catch(_){}}
+  if(dragging){const edge=(idx==0&&dx>0)||(idx==n-1&&dx<0);pos(edge?dx*.3:dx)}
+});
+const endDrag=()=>{
+  if(!down)return;down=false;
+  if(!dragging)return;
+  dragging=false;trk.classList.remove('drag');
+  const v=Math.abs(dx)/Math.max(1,performance.now()-t0);
+  go(Math.abs(dx)>70||v>.5?idx+(dx<0?1:-1):idx);
+};
+lb.addEventListener('pointerup',endDrag);
+lb.addEventListener('pointercancel',endDrag);
+
+document.addEventListener('click',e=>{
+  if(isOn()){
+    if(e.target.closest('#lbx')){closeLB();return}
+    if(e.target.closest('#lbp')){go(idx-1);return}
+    if(e.target.closest('#lbn')){go(idx+1);return}
+    const d=e.target.closest('.dots button');if(d){go(+d.dataset.i);return}
+    if(moved){moved=false;return}
+    if(e.target.closest('img'))return;
+    closeLB();return;
+  }
+  const s=e.target.closest('.shot,.paper');if(!s)return;
+  if(s.classList.contains('paper')){
+    const imgs=[...document.querySelectorAll('.paper img')];
+    openLB(imgs.map(i=>i.src),imgs.map(i=>i.alt),imgs.indexOf($('img',s)));
+  }else{const i=$('img',s);openLB([i.src],[i.alt],0)}
+});
+addEventListener('keydown',e=>{
+  if(!isOn())return;
+  if(e.key=='Escape')closeLB();
+  if(e.key=='ArrowRight')go(idx+1);
+  if(e.key=='ArrowLeft')go(idx-1);
+});
