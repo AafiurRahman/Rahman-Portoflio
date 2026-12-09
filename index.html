@@ -8,12 +8,12 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <style>
-    /* Keep the hero portrait fixed; it is an image, not a resizable editor element. */
-    #pf,.pf .ph,.pf .ph img{resize:none!important;user-select:none;-webkit-user-drag:none}
-    /* Make the whole back-to-top control comfortable to click or tap. */
+    /* Keep the portrait's frame fixed-size and non-resizable at every viewport. */
+    #pf{box-sizing:border-box!important;width:min(380px,calc(100% - 40px))!important;height:475px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;resize:none!important;overflow:visible}
+    #pf .ph,#pf .ph img{resize:none!important;user-select:none;-webkit-user-drag:none}
     .mid a#top{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border-radius:999px;cursor:pointer}
     .mid a#top:hover{background:rgba(255,255,255,.1)}
-    /* Smooth, consistent movement between resume pages when swiping. */
+    /* More pronounced easing on page changes and direct-manipulation swipes. */
     #trk{transition:transform .72s cubic-bezier(.22,1,.36,1);touch-action:pan-y;will-change:transform}
     #trk.drag{transition:none}
   </style>
@@ -60,6 +60,40 @@
   </footer>
   <div id="lb" role="dialog" aria-modal="true" aria-label="Preview"><div class="trk" id="trk"></div><button class="nv" id="lbp" type="button" aria-label="Previous page">‹</button><button class="nv" id="lbn" type="button" aria-label="Next page">›</button><div class="dots" id="dots"></div><div class="cnt" id="cnt"></div><button id="lbx" type="button" aria-label="Close preview">✕</button></div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="data.js"></script><script src="script.js"></script>
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+  <script>
+    /* Resume click: let the portfolio lightbox open, then smoothly show page two automatically. */
+    (()=>{
+      let advanceTimer;
+      document.addEventListener('click',event=>{
+        const paper=event.target.closest('.paper');
+        if(!paper)return;
+        clearTimeout(advanceTimer);
+        const papers=[...document.querySelectorAll('.paper')];
+        const page=papers.indexOf(paper);
+        if(page!==0)return;
+        advanceTimer=setTimeout(()=>{
+          const lightbox=document.getElementById('lb');
+          const next=document.getElementById('lbn');
+          if(!lightbox.classList.contains('on')||!next||next.hidden)return;
+          next.click();
+          advanceTimer=setTimeout(()=>clearTimeout(advanceTimer),1300);
+        },2600);
+      });
+      document.getElementById('lbx').addEventListener('click',()=>clearTimeout(advanceTimer));
+      document.addEventListener('keydown',event=>{if(event.key==='Escape')clearTimeout(advanceTimer)});
+      /* Reassert the fixed frame after layout changes, without disturbing the pointer animation. */
+      const portrait=document.getElementById('pf');
+      const stage=document.getElementById('stage');
+      const sizePortrait=()=>{
+        portrait.style.setProperty('width',`${Math.min(380,Math.max(0,stage.clientWidth-40))}px`,'important');
+        portrait.style.setProperty('height','475px','important');
+        portrait.style.setProperty('resize','none','important');
+      };
+      sizePortrait();
+      new ResizeObserver(sizePortrait).observe(stage);
+    })();
+  </script>
 </body>
 </html>
