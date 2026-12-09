@@ -67,7 +67,7 @@ const CONTACT = {
   },
 };
 
-// Resume section: the two resume pages are shown as images (click to enlarge).
+// Resume section: the two resume pages are shown as images (click to open, swipe to flip).
 // Replace resume-1.jpeg and resume-2.jpeg when you update your resume.
 const RESUME = {
   title: 'A closer look at my experience',
